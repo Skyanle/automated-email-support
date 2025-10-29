@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: './.env' });
 const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
@@ -6,10 +6,9 @@ const sql = require('mssql');
 const nodemailer = require('nodemailer');
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: '*' })); // allow all origins for testing
 app.use(bodyParser.json());
 
-// -------------------- Database Config --------------------
 const config = {
     user: process.env.DB_USER,
     password: process.env.DB_PASS,
@@ -21,26 +20,30 @@ const config = {
     }
 };
 
-// Global connection pool
-let poolPromise = sql.connect(config)
-    .then(pool => {
+let poolPromise;
+async function initDb() {
+    try {
+        poolPromise = await sql.connect(config);
         console.log('✅ DB connected!');
-        return pool;
-    })
-    .catch(err => console.error('❌ DB connection failed:', err));
+    } catch (err) {
+        console.error('❌ DB connection failed:', err);
+        process.exit(1);
+    }
+}
 
-// -------------------- Email Setup --------------------
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
         user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
+        pass: process.env.EMAIL_PASS // use Gmail App Password
     }
 });
 
-// -------------------- Ticket Submission --------------------
 app.post('/submit-ticket', async (req, res) => {
     const { email, type, description } = req.body;
+    if (!email || !type || !description) {
+        return res.status(400).json({ error: 'Email, type, and description are required.' });
+    }
 
     let assigned_email;
     switch(type.toLowerCase()) {
@@ -60,27 +63,33 @@ app.post('/submit-ticket', async (req, res) => {
             .input('assigned_email', sql.VarChar, assigned_email)
             .query(`
                 INSERT INTO tickets (email, type, description, assigned_email, status)
+                OUTPUT INSERTED.id AS id
                 VALUES (@email, @type, @description, @assigned_email, 'submitted');
-                SELECT SCOPE_IDENTITY() AS id;
             `);
 
         const ticketId = result.recordset[0].id;
 
-        // Send confirmation email to user
-        await transporter.sendMail({
-            from: process.env.EMAIL_USER,
-            to: email,
-            subject: `Ticket #${ticketId} Received`,
-            text: `Your ticket (#${ticketId}) of type ${type} has been submitted.\n\nDescription:\n${description}`
-        });
+        try {
+            await transporter.sendMail({
+                from: process.env.EMAIL_USER,
+                to: email,
+                subject: `Ticket #${ticketId} Received`,
+                text: `Your ticket (#${ticketId}) of type ${type} has been submitted.\n\nDescription:\n${description}`
+            });
+        } catch (err) {
+            console.error('❌ Failed to send confirmation email:', err);
+        }
 
-        // Send email to assigned department
-        await transporter.sendMail({
-            from: process.env.EMAIL_USER,
-            to: assigned_email,
-            subject: `New Ticket #${ticketId}`,
-            text: `Ticket ID: ${ticketId}\nType: ${type}\nDescription:\n${description}`
-        });
+        try {
+            await transporter.sendMail({
+                from: process.env.EMAIL_USER,
+                to: assigned_email,
+                subject: `New Ticket #${ticketId}`,
+                text: `Ticket ID: ${ticketId}\nType: ${type}\nDescription:\n${description}`
+            });
+        } catch (err) {
+            console.error('❌ Failed to send assigned email:', err);
+        }
 
         res.json({ success: true, ticketId });
     } catch (err) {
@@ -89,6 +98,7 @@ app.post('/submit-ticket', async (req, res) => {
     }
 });
 
-// -------------------- Start Server --------------------
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+initDb().then(() => {
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+});

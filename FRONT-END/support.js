@@ -1,45 +1,43 @@
 /**
  * Support Form Manager
  *
- * This module encapsulates all functionality for the support form,
- * including character counting, ticket submission, and UI animations.
+ * Handles character counting, ticket submission, and UI updates.
  */
 const supportFormManager = {
-    // -------------------- Elements --------------------
     elements: {
         supportForm: document.getElementById('supportForm'),
         description: document.getElementById('description'),
         charCount: document.getElementById('charCount'),
         successMessage: document.getElementById('successMessage'),
-        errorMessage: document.getElementById('errorMessage'), // Added for better error display
+        errorMessage: document.getElementById('errorMessage'),
     },
 
-    // -------------------- Initialization --------------------
     init() {
         this.addEventListeners();
     },
 
-    // -------------------- Event Listeners --------------------
     addEventListeners() {
         this.elements.description.addEventListener('input', this.updateCharacterCount.bind(this));
         this.elements.supportForm.addEventListener('submit', this.handleTicketSubmission.bind(this));
         this.addInputAnimations();
     },
 
-    // -------------------- Character Count --------------------
     updateCharacterCount() {
         this.elements.charCount.textContent = this.elements.description.value.length;
     },
 
-    // -------------------- Ticket Submission --------------------
     async handleTicketSubmission(e) {
         e.preventDefault();
 
         const formData = {
-            type: document.getElementById('issueType').value,
-            email: document.getElementById('email').value,
-            description: this.elements.description.value,
+            type: document.getElementById('issueType').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            description: this.elements.description.value.trim(),
         };
+
+        if (!formData.email || !formData.type || !formData.description) {
+            return this.showErrorMessage('All fields are required.');
+        }
 
         try {
             const response = await fetch('http://localhost:3000/submit-ticket', {
@@ -48,21 +46,26 @@ const supportFormManager = {
                 body: JSON.stringify(formData),
             });
 
+            // Check if fetch response was OK (status 200-299)
+            if (!response.ok) {
+                const text = await response.text();
+                throw new Error(`HTTP ${response.status}: ${text}`);
+            }
+
             const result = await response.json();
 
             if (result.success) {
                 this.showSuccessMessage(result.ticketId);
                 this.resetForm();
             } else {
-                this.showErrorMessage(result.error || 'Unknown error');
+                this.showErrorMessage(result.error || 'Unknown server error.');
             }
         } catch (err) {
-            console.error(err);
+            console.error('Ticket submission error:', err);
             this.showErrorMessage('Server error: ' + err.message);
         }
     },
 
-    // -------------------- UI Updates --------------------
     showSuccessMessage(ticketId) {
         this.elements.successMessage.textContent = `✓ Ticket #${ticketId} submitted successfully!`;
         this.elements.successMessage.classList.add('show');
@@ -80,7 +83,6 @@ const supportFormManager = {
         this.updateCharacterCount();
     },
 
-    // -------------------- Input Animations --------------------
     addInputAnimations() {
         const inputs = this.elements.supportForm.querySelectorAll('input, select, textarea');
         inputs.forEach(input => {
@@ -91,5 +93,5 @@ const supportFormManager = {
     },
 };
 
-// -------------------- Initialize the support form manager --------------------
+// Initialize
 supportFormManager.init();
