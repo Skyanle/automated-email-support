@@ -1,10 +1,11 @@
-require('dotenv').config({ path: './.env' });
+const path = require('path'); 
+require('dotenv').config({ path: path.join(__dirname, './.env') }); // load .env from SERVER folder
+
 const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const sql = require('mssql');
-const { spawn } = require('child_process'); // safer than exec for arguments with spaces
-const path = require('path');
+const { spawn } = require('child_process');
 
 const app = express();
 app.use(cors({ origin: '*' }));
@@ -22,41 +23,21 @@ const config = {
     }
 };
 
-// -------------------- Initialize DB --------------------
-let poolPromise;
-async function initDb() {
-    try {
-        poolPromise = await sql.connect(config);
-        console.log('✅ DB connected!');
-    } catch (err) {
-        console.error('❌ DB connection failed:', err);
-        process.exit(1);
-    }
-}
-
 // -------------------- Ticket Submission Endpoint --------------------
 app.post('/submit-ticket', async (req, res) => {
     const { email, type, description } = req.body;
+
     if (!email || !type || !description) {
         return res.status(400).json({ error: 'Email, type, and description are required.' });
     }
 
-    let assigned_email;
-    switch(type.toLowerCase()) {
-        case 'billing': assigned_email = 'billing@company.com'; break;
-        case 'bugs': assigned_email = 'bugs@company.com'; break;
-        case 'features': assigned_email = 'features@company.com'; break;
-        case 'abuse': assigned_email = 'abuse@company.com'; break;
-        default: assigned_email = 'support@company.com';
-    }
-
     try {
-        const pool = await poolPromise;
+        const pool = await sql.connect(config);
         const result = await pool.request()
             .input('email', sql.VarChar, email)
             .input('type', sql.VarChar, type)
             .input('description', sql.Text, description)
-            .input('assigned_email', sql.VarChar, assigned_email)
+            .input('assigned_email', sql.VarChar, assigned_email(type))
             .query(`
                 INSERT INTO tickets (email, type, description, assigned_email, status)
                 OUTPUT INSERTED.id AS id
@@ -65,32 +46,67 @@ app.post('/submit-ticket', async (req, res) => {
 
         const ticketId = result.recordset[0].id;
 
-        // Send email via Python script
+        // Call Python script to send emails
         sendPythonEmail(type, ticketId, email, description);
 
         res.json({ success: true, ticketId });
+
     } catch (err) {
         console.error('❌ Ticket submission failed:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
-// -------------------- Start Server --------------------
-initDb().then(() => {
-    const PORT = process.env.PORT || 3000;
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-});
+// -------------------- Helper Functions --------------------
+function assigned_email(type) {
+    const mapping = {
+        network: "network_team@example.com",
+        hardware: "hardware_team@example.com",
+        software: "software_team@example.com",
+        billing: "billing@company.com",
+        bugs: "bugs@company.com",
+        features: "features@company.com",
+        abuse: "abuse@company.com"
+    };
+    return mapping[type.toLowerCase()] || "support@company.com";
+}
 
-// -------------------- Email via Python --------------------
 function sendPythonEmail(issueType, ticketId, customerEmail, description) {
+    const pythonPath = 'python'; // or full path if needed
     const mailPath = path.join(__dirname, '../BACK-END/mail.py');
 
-    const py = spawn('python', [mailPath, issueType, ticketId, customerEmail, description]);
+    const args = [mailPath, issueType, ticketId.toString(), customerEmail, JSON.stringify(description)];
 
-    py.stdout.on('data', data => console.log(data.toString()));
-    py.stderr.on('data', data => console.error('Python email error:', data.toString()));
+    const process = spawn(pythonPath, args);
 
-    py.on('close', code => {
-        if (code !== 0) console.error(`Python script exited with code ${code}`);
+    process.stdout.on('data', (data) => {
+        console.log('🐍 Python STDOUT:', data.toString());
+    });
+
+    process.stderr.on('data', (data) => {
+        console.error('❌ Python STDERR:', data.toString());
+    });
+
+    process.on('close', (code) => {
+        if (code === 0) console.log('✅ Python email script finished successfully.');
+        else console.error(`⚠️ Python script exited with code ${code}`);
     });
 }
+
+// -------------------- Start Server --------------------
+async function startServer() {
+    try {
+        await sql.connect(config);
+        console.log('✅ DB connected!');
+
+        const PORT = process.env.PORT || 3000;
+        app.get('/', (req, res) => res.send('Server is alive!'));
+        app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+    } catch (err) {
+        console.error('❌ DB connection failed:', err);
+        process.exit(1);
+    }
+}
+
+startServer();

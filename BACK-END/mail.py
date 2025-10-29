@@ -31,16 +31,25 @@ def send_email(issue_type, ticket_id, customer_email, details):
         to_emails=customer_email,
         subject=f"[Ticket #{ticket_id}] Your support request has been received",
         plain_text_content=f"""
-Hello,
+Dear User,
 
-Thank you for your report. Your ticket ID is {ticket_id}.
+Thank you for contacting AI-GNITION Support. Your support ticket has been successfully created.
+
+Ticket Details:
+----------------------------
+Ticket ID: #{ticket_id}
 Issue Type: {issue_type}
-Details: {details}
+Description: {details}
+----------------------------
 
-Our support team will contact you soon.
+Our support team will review your case and reach out as soon as possible.
 
-Regards,
-AI-GNITION Support
+Best regards,
+AI-GNITION Support Team
+
+--------------------------------------------
+This is an automated message. Please do not reply directly to this email.
+
 """
     )
 
@@ -61,14 +70,20 @@ Description:
         sg = SendGridAPIClient(SENDGRID_API_KEY)
         sg.send(customer_msg)
         sg.send(support_msg)
-        print(f"✅ Emails sent to {customer_email} and {assigned_email}")
+        print(f"Emails sent to {customer_email} and {assigned_email}")
     except Exception as e:
-        print(f"❌ Error sending email: {e}")
+        print(f"Error sending email: {e}")
 
 # CLI usage
 if __name__ == "__main__":
     issue_type = sys.argv[1]
     ticket_id = sys.argv[2]
     customer_email = sys.argv[3]
-    details = sys.argv[4]
+    
+    # Check if argument is JSON or plain string
+    try:
+        details = json.loads(sys.argv[4])
+    except json.JSONDecodeError:
+        details = sys.argv[4]  # fallback to plain string
+    
     send_email(issue_type, ticket_id, customer_email, details)
