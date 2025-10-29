@@ -3,12 +3,14 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const sql = require('mssql');
-const nodemailer = require('nodemailer');
+const { spawn } = require('child_process'); // safer than exec for arguments with spaces
+const path = require('path');
 
 const app = express();
-app.use(cors({ origin: '*' })); // allow all origins for testing
+app.use(cors({ origin: '*' }));
 app.use(bodyParser.json());
 
+// -------------------- Database Config --------------------
 const config = {
     user: process.env.DB_USER,
     password: process.env.DB_PASS,
@@ -20,6 +22,7 @@ const config = {
     }
 };
 
+// -------------------- Initialize DB --------------------
 let poolPromise;
 async function initDb() {
     try {
@@ -31,14 +34,7 @@ async function initDb() {
     }
 }
 
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS // use Gmail App Password
-    }
-});
-
+// -------------------- Ticket Submission Endpoint --------------------
 app.post('/submit-ticket', async (req, res) => {
     const { email, type, description } = req.body;
     if (!email || !type || !description) {
@@ -69,27 +65,8 @@ app.post('/submit-ticket', async (req, res) => {
 
         const ticketId = result.recordset[0].id;
 
-        try {
-            await transporter.sendMail({
-                from: process.env.EMAIL_USER,
-                to: email,
-                subject: `Ticket #${ticketId} Received`,
-                text: `Your ticket (#${ticketId}) of type ${type} has been submitted.\n\nDescription:\n${description}`
-            });
-        } catch (err) {
-            console.error('❌ Failed to send confirmation email:', err);
-        }
-
-        try {
-            await transporter.sendMail({
-                from: process.env.EMAIL_USER,
-                to: assigned_email,
-                subject: `New Ticket #${ticketId}`,
-                text: `Ticket ID: ${ticketId}\nType: ${type}\nDescription:\n${description}`
-            });
-        } catch (err) {
-            console.error('❌ Failed to send assigned email:', err);
-        }
+        // Send email via Python script
+        sendPythonEmail(type, ticketId, email, description);
 
         res.json({ success: true, ticketId });
     } catch (err) {
@@ -98,7 +75,22 @@ app.post('/submit-ticket', async (req, res) => {
     }
 });
 
+// -------------------- Start Server --------------------
 initDb().then(() => {
     const PORT = process.env.PORT || 3000;
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 });
+
+// -------------------- Email via Python --------------------
+function sendPythonEmail(issueType, ticketId, customerEmail, description) {
+    const mailPath = path.join(__dirname, '../BACK-END/mail.py');
+
+    const py = spawn('python', [mailPath, issueType, ticketId, customerEmail, description]);
+
+    py.stdout.on('data', data => console.log(data.toString()));
+    py.stderr.on('data', data => console.error('Python email error:', data.toString()));
+
+    py.on('close', code => {
+        if (code !== 0) console.error(`Python script exited with code ${code}`);
+    });
+}
