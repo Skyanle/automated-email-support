@@ -1,15 +1,21 @@
 const path = require('path'); 
-require('dotenv').config({ path: path.join(__dirname, './.env') }); // load .env from SERVER folder
+require('dotenv').config({ path: path.join(__dirname, './.env') });
 
 const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const sql = require('mssql');
 const { spawn } = require('child_process');
+const http = require('http');
 
 const app = express();
 app.use(cors({ origin: '*' }));
 app.use(bodyParser.json());
+
+// Serve SUPPORT folder as static files for dashboard
+const dashboardPath = path.join(__dirname, '../SUPPORT');
+app.use('/dashboard', express.static(dashboardPath));
+console.log('Dashboard files served from:', dashboardPath);
 
 // -------------------- Database Config --------------------
 const config = {
@@ -40,16 +46,19 @@ app.post('/submit-ticket', async (req, res) => {
             .input('assigned_email', sql.VarChar, assigned_email(type))
             .query(`
                 INSERT INTO tickets (email, type, description, assigned_email, status)
-                OUTPUT INSERTED.id AS id
+                OUTPUT INSERTED.*
                 VALUES (@email, @type, @description, @assigned_email, 'submitted');
             `);
 
-        const ticketId = result.recordset[0].id;
+        const ticket = result.recordset[0];
+
+        // Emit ticket via WebSocket
+        io.emit('new-ticket', ticket);
 
         // Call Python script to send emails
-        sendPythonEmail(type, ticketId, email, description);
+        sendPythonEmail(type, ticket.id, email, description);
 
-        res.json({ success: true, ticketId });
+        res.json({ success: true, ticketId: ticket.id });
 
     } catch (err) {
         console.error('❌ Ticket submission failed:', err);
@@ -93,6 +102,31 @@ function sendPythonEmail(issueType, ticketId, customerEmail, description) {
     });
 }
 
+// -------------------- Setup Socket.IO --------------------
+const server = http.createServer(app);
+const { Server } = require('socket.io');
+const io = new Server(server, { cors: { origin: '*' } });
+
+// -------------------- Socket.IO Connection --------------------
+io.on('connection', (socket) => {
+    console.log('⚡ Client connected:', socket.id);
+    socket.on('disconnect', () => {
+        console.log('⚡ Client disconnected:', socket.id);
+    });
+});
+
+// -------------------- Get all tickets (for dashboard) --------------------
+app.get('/tickets', async (req, res) => {
+    try {
+        await sql.connect(config);
+        const { recordset } = await sql.query('SELECT * FROM tickets ORDER BY id DESC');
+        res.json(recordset);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // -------------------- Start Server --------------------
 async function startServer() {
     try {
@@ -100,9 +134,10 @@ async function startServer() {
         console.log('✅ DB connected!');
 
         const PORT = process.env.PORT || 3000;
-        app.get('/', (req, res) => res.send('Server is alive!'));
-        app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-
+        server.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
+            console.log(`Dashboard URL: http://localhost:${PORT}/dashboard/team.html`);
+        });
     } catch (err) {
         console.error('❌ DB connection failed:', err);
         process.exit(1);

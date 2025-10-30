@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Helpdesk Dashboard</title>
+  <link rel="stylesheet" href="team.css" />
+  <!-- Socket.IO client -->
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script defer src="team.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">💬</div>
+      <nav>
+        <ul>
+          <li><i class="icon">🏠</i></li>
+          <li><i class="icon">📩</i></li>
+          <li><i class="icon">👥</i></li>
+          <li><i class="icon">⚙️</i></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <header class="header">
+        <h2>All Tickets - Helpdesk</h2>
+        <div class="actions">
+          <button id="newTicketBtn">+ New</button>
+          <button id="exportBtn">Export</button>
+        </div>
+      </header>
+
+      <!-- Ticket List -->
+      <section class="tickets">
+        <!-- Tickets will be dynamically rendered here by team.js -->
+      </section>
+    </main>
+
+    <!-- Filters -->
+    <aside class="filters">
+      <h3>Filters</h3>
+      <label>Status</label>
+      <select id="statusFilter">
+        <option value="all">All</option>
+        <option value="open">Open</option>
+        <option value="closed">Closed</option>
+      </select>
+
+      <label>Priority</label>
+      <select id="priorityFilter">
+        <option value="all">All</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </aside>
+  </div>
+</body>
+</html>
