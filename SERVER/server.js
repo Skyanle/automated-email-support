@@ -1,4 +1,5 @@
-const path = require('path'); 
+// server.js
+const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, './.env') });
 
 const express = require('express');
@@ -7,6 +8,7 @@ const cors = require('cors');
 const sql = require('mssql');
 const { spawn } = require('child_process');
 const http = require('http');
+const { queryOllama } = require('../AI/ollamaclient.js');
 
 const app = express();
 app.use(cors({ origin: '*' }));
@@ -28,43 +30,6 @@ const config = {
         trustServerCertificate: true
     }
 };
-
-// -------------------- Ticket Submission Endpoint --------------------
-app.post('/submit-ticket', async (req, res) => {
-    const { email, type, description } = req.body;
-
-    if (!email || !type || !description) {
-        return res.status(400).json({ error: 'Email, type, and description are required.' });
-    }
-
-    try {
-        const pool = await sql.connect(config);
-        const result = await pool.request()
-            .input('email', sql.VarChar, email)
-            .input('type', sql.VarChar, type)
-            .input('description', sql.Text, description)
-            .input('assigned_email', sql.VarChar, assigned_email(type))
-            .query(`
-                INSERT INTO tickets (email, type, description, assigned_email, status)
-                OUTPUT INSERTED.*
-                VALUES (@email, @type, @description, @assigned_email, 'submitted');
-            `);
-
-        const ticket = result.recordset[0];
-
-        // Emit ticket via WebSocket
-        io.emit('new-ticket', ticket);
-
-        // Call Python script to send emails
-        sendPythonEmail(type, ticket.id, email, description);
-
-        res.json({ success: true, ticketId: ticket.id });
-
-    } catch (err) {
-        console.error('❌ Ticket submission failed:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
 
 // -------------------- Helper Functions --------------------
 function assigned_email(type) {
@@ -113,6 +78,47 @@ io.on('connection', (socket) => {
     socket.on('disconnect', () => {
         console.log('⚡ Client disconnected:', socket.id);
     });
+});
+
+// -------------------- Ticket Submission Endpoint --------------------
+app.post('/submit-ticket', async (req, res) => {
+    const { email, type, description } = req.body;
+
+    if (!email || !type || !description) {
+        return res.status(400).json({ error: 'Email, type, and description are required.' });
+    }
+
+    try {
+        const pool = await sql.connect(config);
+        const result = await pool.request()
+            .input('email', sql.VarChar, email)
+            .input('type', sql.VarChar, type)
+            .input('description', sql.Text, description)
+            .input('assigned_email', sql.VarChar, assigned_email(type))
+            .query(`
+                INSERT INTO tickets (email, type, description, assigned_email, status)
+                OUTPUT INSERTED.*
+                VALUES (@email, @type, @description, @assigned_email, 'submitted');
+            `);
+
+        const ticket = result.recordset[0];
+
+        // -------------------- Call Ollama AI --------------------
+        const aiResponse = await queryOllama('qwen3:8b', description);
+        console.log('💬 Ollama response:', aiResponse);
+
+        // Emit ticket + AI response to dashboard
+        io.emit('new-ticket', { ...ticket, aiResponse });
+
+        // Call Python script to send emails
+        sendPythonEmail(type, ticket.id, email, description);
+
+        res.json({ success: true, ticketId: ticket.id, aiResponse });
+
+    } catch (err) {
+        console.error('❌ Ticket submission failed:', err);
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // -------------------- Get all tickets (for dashboard) --------------------

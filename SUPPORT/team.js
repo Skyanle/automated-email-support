@@ -67,4 +67,17 @@ socket.on('disconnect', () => {
     console.log('⚡ Disconnected from WebSocket server');
 });
 
+const aiResponseHTML = ticket.ai_response ? `<p><strong>AI Suggestion:</strong> ${ticket.ai_response}</p>` : '';
+ticketCard.innerHTML = `
+    <div class="ticket-header">
+        <h3>${ticket.description}</h3>
+        <span class="priority ${priorityClass}">${ticket.type}</span>
+    </div>
+    <p>Submitted by ${ticket.email}</p>
+    ${aiResponseHTML}
+    <div class="ticket-meta">
+        <span>Assigned to: ${ticket.assigned_email || 'Unassigned'}</span>
+        <span>Status: ${ticket.status}</span>
+    </div>
+`;
 
