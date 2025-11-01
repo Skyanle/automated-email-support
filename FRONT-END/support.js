@@ -30,12 +30,12 @@ const supportFormManager = {
         e.preventDefault();
 
         const formData = {
-            type: document.getElementById('issueType').value.trim(),
+            issueType: document.getElementById('issueType').value.trim(), // fixed key
             email: document.getElementById('email').value.trim(),
             description: this.elements.description.value.trim(),
         };
 
-        if (!formData.email || !formData.type || !formData.description) {
+        if (!formData.email || !formData.issueType || !formData.description) {
             return this.showErrorMessage('All fields are required.');
         }
 

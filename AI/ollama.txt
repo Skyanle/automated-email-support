@@ -1,1 +1,11 @@
 local ai model
+
+ollamaclient.js – already done./
+
+server.js – add the AI route or import client./
+
+support.js – integrate AI classification before saving tickets./
+
+db.js – update insert query to save AI category.
+ 
+Frontend – optional, to display AI category.
