@@ -137,6 +137,9 @@ app.post('/submit-ticket', async (req, res) => {
                     `Customer described this problem: "${description}". Provide 3-5 solutions in numbered points.`
                 );
                 console.log(`✅ AI response generated for ticket #${ticket.id}`);
+
+                await autoClassifyTicket(ticket); // Classifies the email
+
                 const aiText = aiResponse?.trim() || "No AI suggestions generated.";
 
                 // Save AI suggestion
@@ -225,3 +228,105 @@ async function startServer() {
 }
 
 startServer();
+
+
+// -------------------- Auto-classify ticket type for dashboard --------------------
+const { queryOllama } = require('../AI/ollamaclient.js');
+
+async function classifyTicketType(description) {
+    const prompt = `
+You are an AI ticket classifier. Classify this customer issue into one of these categories ONLY:
+Billing, Bug Report, Feature Request, Abuse Report.
+
+Customer description:
+"${description}"
+
+Respond with only the category name exactly as above.
+`;
+    try {
+        console.log('-----------------------------');
+        console.log('📧 Email content received by Ollama:');
+        console.log(description);
+        console.log('-----------------------------');
+        console.log('🧠 Sending to Ollama for classification...');
+
+        const response = await queryOllama('qwen3:8b', prompt);
+        console.log('✅ Ollama raw response:', response);
+
+        const type = response?.trim();
+        if (!type || !["Billing","Bug Report","Feature Request","Abuse Report"].includes(type)) {
+            console.log('⚠️ Invalid type returned, defaulting to Billing');
+            return "Billing";
+        }
+
+        console.log(`🎯 Final classified type: ${type}`);
+        console.log('-----------------------------\n');
+        return type;
+
+    } catch (err) {
+        console.error('❌ Failed to classify ticket type:', err);
+        return "Billing";
+    }
+}
+
+
+// -------------------- Endpoint to classify and update ticket type --------------------
+app.post('/classify-ticket', async (req, res) => {
+    const { email, description } = req.body;
+    if (!email || !description)
+        return res.status(400).json({ error: 'Email and description are required.' });
+
+    try {
+        const pool = await sql.connect(config);
+
+        // 1️⃣ Classify the ticket type using Ollama
+        const issueType = await classifyTicketType(description);
+        const assignedEmail = assigned_email(issueType);
+
+        // 2️⃣ Update the latest ticket for this email
+        const { recordset } = await pool.request()
+            .input('email', sql.VarChar, email)
+            .input('type', sql.VarChar, issueType)
+            .input('assigned_email', sql.VarChar, assignedEmail)
+            .query(`
+                UPDATE tickets
+                SET type=@type, assigned_email=@assigned_email
+                WHERE email=@email AND status='submitted'
+                AND id = (SELECT MAX(id) FROM tickets WHERE email=@email AND status='submitted');
+
+                SELECT * FROM tickets WHERE email=@email AND id = (SELECT MAX(id) FROM tickets WHERE email=@email AND status='submitted');
+            `);
+
+        const updatedTicket = recordset[0];
+        io.emit('new-ticket', updatedTicket); // update dashboard in real-time
+        res.json({ success: true, ticket: updatedTicket });
+
+    } catch (err) {
+        console.error('❌ Ticket classification failed:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+
+// -------------------- Auto-trigger classification after AI generation --------------------
+async function autoClassifyTicket(ticket) {
+    try {
+        const fetch = (await import('node-fetch')).default;
+
+        console.log(`🔍 Triggering classification for ticket #${ticket.id}...`);
+        const res = await fetch('http://localhost:3000/classify-ticket', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: ticket.email,
+                description: ticket.description
+            })
+        });
+
+        const result = await res.json();
+        console.log('✅ Classification result:', result);
+
+    } catch (err) {
+        console.error('❌ Failed to auto-classify ticket:', err);
+    }
+}

@@ -1,65 +1,66 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Helpdesk Dashboard</title>
-  <link rel="stylesheet" href="team.css" />
-  <!-- Socket.IO client -->
-  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-  <script defer src="team.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Dashboard</title>
+    <link rel="stylesheet" href="team.css">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 </head>
 <body>
-  <div class="container">
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="logo">💬</div>
-      <nav>
-        <ul>
-          <li><i class="icon">🏠</i></li>
-          <li><i class="icon">📩</i></li>
-          <li><i class="icon">👥</i></li>
-          <li><i class="icon">⚙️</i></li>
-        </ul>
-      </nav>
-    </aside>
-
-    <!-- Main Content -->
-    <main class="main">
-      <header class="header">
-        <h2>All Tickets - Helpdesk</h2>
-        <div class="actions">
-          <button id="newTicketBtn">+ New</button>
-          <button id="exportBtn">Export</button>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-content">
+                <div class="header-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="20" height="16" x="2" y="4" rx="2"/>
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1>Support Dashboard</h1>
+                    <p>Manage customer tickets and inquiries</p>
+                </div>
+            </div>
         </div>
-      </header>
 
-      <!-- Ticket List -->
-      <section class="tickets">
-        <!-- Tickets dynamically rendered by team.js -->
-      </section>
-    </main>
+        <!-- Status Cards -->
+        <div class="status-cards" id="statusCards"></div>
 
-    <!-- Filters -->
-    <aside class="filters">
-      <h3>Filters</h3>
-      <label>Status</label>
-      <select id="statusFilter">
-        <option value="all">All</option>
-        <option value="submitted">Submitted</option>
-        <option value="open">Open</option>
-        <option value="in_progress">In Progress</option>
-        <option value="closed">Closed</option>
-      </select>
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel -->
+            <div class="left-panel">
+                <!-- Search Bar -->
+                <div class="search-container">
+                    <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/>
+                        <path d="m21 21-4.3-4.3"/>
+                    </svg>
+                    <input type="text" class="search-input" id="searchInput" placeholder="Search tickets...">
+                </div>
 
-      <label>Priority</label>
-      <select id="priorityFilter">
-        <option value="all">All</option>
-        <option value="low">Low</option>
-        <option value="medium">Medium</option>
-        <option value="high">High</option>
-      </select>
-    </aside>
-  </div>
+                <!-- Tickets List -->
+                <div class="tickets-list" id="ticketsList"></div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="right-panel">
+                <div class="details-panel" id="detailsPanel">
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="20" height="16" x="2" y="4" rx="2"/>
+                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                        </svg>
+                        <p class="empty-title">No ticket selected</p>
+                        <p class="empty-subtitle">Click on a ticket to view details</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="team.js"></script>
 </body>
 </html>
