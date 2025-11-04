@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const res = await fetch('http://localhost:3000/tickets');
             ticketsData = await res.json();
-            ticketsData.forEach(t => t.visible = true);
+            ticketsData.forEach(t => t.visible = true); // reset visibility
             renderTickets();
             renderStatusCards();
         } catch (err) {
@@ -58,11 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
         ticketContainer.innerHTML = '';
         ticketsData.filter(t => t.visible !== false).forEach(ticket => {
             const card = document.createElement('div');
-            card.className = `ticket-card ${ticket.type.toLowerCase()}`;
+            card.className = `ticket-card ${ticket.type.toLowerCase().replace(/\s/g,'')}`;
             card.innerHTML = `
                 <div class="ticket-header">
                     <input class="desc-edit" value="${ticket.description}" />
-                    <span class="priority ${ticket.type.toLowerCase()}">${ticket.type}</span>
+                    <span class="priority ${ticket.type.toLowerCase().replace(/\s/g,'')}">${ticket.type}</span>
                 </div>
                 <p>Submitted by ${ticket.email}</p>
                 ${ticket.ai_verified_type ? `<p><strong>AI Suggested Type:</strong> ${ticket.ai_verified_type}</p>` : ''}
@@ -108,7 +108,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // ------------------------ WebSocket Setup ------------------------
     const socket = io('http://localhost:3000');
     socket.on('connect', () => console.log('⚡ Connected to server via WebSocket'));
-    socket.on('new-ticket', ticket => { ticketsData.unshift(ticket); renderTickets(); });
+    socket.on('new-ticket', ticket => { 
+        // Update ticket in ticketsData if it exists, otherwise add
+        const index = ticketsData.findIndex(t => t.id === ticket.id);
+        if(index > -1) ticketsData[index] = ticket;
+        else ticketsData.unshift(ticket);
+        renderTickets();
+    });
     socket.on('disconnect', () => console.log('⚡ Disconnected from WebSocket server'));
 
     // ------------------------ Poll server ------------------------
