@@ -106,7 +106,7 @@ app.post('/submit-ticket', async (req, res) => {
         const pool = await sql.connect(config);
         const assignedEmail = assigned_email(issueType);
 
-        // Insert ticket with form-provided issueType
+        // Insert ticket
         const result = await pool.request()
             .input('email', sql.VarChar, email)
             .input('type', sql.VarChar, issueType)
@@ -120,25 +120,27 @@ app.post('/submit-ticket', async (req, res) => {
 
         const ticket = result.recordset[0];
 
-        // Emit to dashboard immediately
+        // Emit to dashboard
         io.emit('new-ticket', ticket);
 
-        // Respond to client immediately
+        // Respond to client
         res.json({ success: true, ticketId: ticket.id });
 
-        // -------------------- AI Suggestions (optional) --------------------
+        // -------------------- AI Suggestions --------------------
         (async () => {
             try {
-                // Only for suggestions; does not change type
                 const { queryOllama } = require('../AI/ollamaclient.js');
                 console.log(`🌀 Generating AI response for ticket #${ticket.id}...`);
+
+                // ✅ FIX: Ensure descText is defined
+                const descText = description?.toString() || "";
+
                 const aiResponse = await queryOllama(
                     'qwen3:8b',
-                    `Customer described this problem: "${description}". Provide 3-5 solutions in numbered points.`
+                    `You are an official customer support agent for the game Valorant in a support form. A customer reported the following problem: "${descText}". Provide 3-5 solutions in numbered points if needed and please apologise for the inconvenience caused. Reply as a support agent would, in plain language, not technical instructions. Comply with PDPA and GDPR, do not leak sensitive information.`
                 );
-                console.log(`✅ AI response generated for ticket #${ticket.id}`);
 
-                await autoClassifyTicket(ticket); // Classifies the email
+                console.log(`✅ AI response generated for ticket #${ticket.id}`);
 
                 const aiText = aiResponse?.trim() || "No AI suggestions generated.";
 
@@ -153,6 +155,9 @@ app.post('/submit-ticket', async (req, res) => {
 
                 // Send email including AI suggestions
                 sendPythonEmail(issueType, ticket.id, email, description, aiText);
+
+                // Auto classify ticket type
+                await autoClassifyTicket(ticket);
 
             } catch (err) {
                 console.error('❌ AI generation failed:', err);
@@ -187,14 +192,25 @@ app.put('/tickets/:id', async (req, res) => {
     try {
         const pool = await sql.connect(config);
         const request = pool.request().input('id', sql.Int, ticketId);
-        if (description) request.input('description', sql.Text, description);
-        if (status) request.input('status', sql.VarChar, status);
 
-        let updateQuery = 'UPDATE tickets SET ';
         const updates = [];
-        if (description) updates.push('description=@description');
-        if (status) updates.push('status=@status');
-        updateQuery += updates.join(', ') + ' WHERE id=@id';
+        if (description) {
+            request.input('description', sql.Text, description);
+            updates.push('description=@description');
+        }
+
+        if (status) {
+            request.input('status', sql.VarChar, status);
+            updates.push('status=@status');
+
+            // If closing ticket, save completed_at timestamp
+            if (status === 'closed') {
+                request.input('completed_at', sql.DateTime, new Date());
+                updates.push('completed_at=@completed_at');
+            }
+        }
+
+        const updateQuery = `UPDATE tickets SET ${updates.join(', ')} WHERE id=@id`;
         await request.query(updateQuery);
 
         const { recordset } = await pool.request().input('id', sql.Int, ticketId)
@@ -229,8 +245,7 @@ async function startServer() {
 
 startServer();
 
-
-// -------------------- Auto-classify ticket type for dashboard --------------------
+// -------------------- Auto-classify ticket type --------------------
 const { queryOllama } = require('../AI/ollamaclient.js');
 
 async function classifyTicketType(description) {
@@ -244,23 +259,15 @@ Customer description:
 Respond with only the category name exactly as above.
 `;
     try {
-        console.log('-----------------------------');
-        console.log('📧 Email content received by Ollama:');
-        console.log(description);
-        console.log('-----------------------------');
         console.log('🧠 Sending to Ollama for classification...');
-
         const response = await queryOllama('qwen3:8b', prompt);
         console.log('✅ Ollama raw response:', response);
 
         const type = response?.trim();
-        if (!type || !["Billing","Bug Report","Feature Request","Abuse Report"].includes(type)) {
+        if (!type || !["Billing", "Bug Report", "Feature Request", "Abuse Report"].includes(type)) {
             console.log('⚠️ Invalid type returned, defaulting to Billing');
             return "Billing";
         }
-
-        console.log(`🎯 Final classified type: ${type}`);
-        console.log('-----------------------------\n');
         return type;
 
     } catch (err) {
@@ -269,50 +276,54 @@ Respond with only the category name exactly as above.
     }
 }
 
-
-// -------------------- Endpoint to classify and update ticket type --------------------
+// -------------------- /classify-ticket endpoint --------------------
 app.post('/classify-ticket', async (req, res) => {
     const { email, description } = req.body;
-    if (!email || !description)
-        return res.status(400).json({ error: 'Email and description are required.' });
+    if (!email || !description) return res.status(400).json({ error: 'Email and description required.' });
 
     try {
         const pool = await sql.connect(config);
+        const aiType = await classifyTicketType(description);
 
-        // 1️⃣ Classify the ticket type using Ollama
-        const issueType = await classifyTicketType(description);
-        const assignedEmail = assigned_email(issueType);
-
-        // 2️⃣ Update the latest ticket for this email
-        const { recordset } = await pool.request()
+        await pool.request()
             .input('email', sql.VarChar, email)
-            .input('type', sql.VarChar, issueType)
-            .input('assigned_email', sql.VarChar, assignedEmail)
+            .input('ai_verified_type', sql.VarChar, aiType)
             .query(`
                 UPDATE tickets
-                SET type=@type, assigned_email=@assigned_email
-                WHERE email=@email AND status='submitted'
+                SET ai_verified_type=@ai_verified_type
+                WHERE email=@email
+                AND status='submitted'
                 AND id = (SELECT MAX(id) FROM tickets WHERE email=@email AND status='submitted');
+            `);
 
-                SELECT * FROM tickets WHERE email=@email AND id = (SELECT MAX(id) FROM tickets WHERE email=@email AND status='submitted');
+        const { recordset } = await pool.request()
+            .input('email', sql.VarChar, email)
+            .query(`
+                SELECT TOP 1 *
+                FROM tickets
+                WHERE email=@email AND status='submitted'
+                ORDER BY id DESC;
             `);
 
         const updatedTicket = recordset[0];
-        io.emit('new-ticket', updatedTicket); // update dashboard in real-time
-        res.json({ success: true, ticket: updatedTicket });
+
+        if (updatedTicket) {
+            io.emit('new-ticket', updatedTicket);
+            res.json({ success: true, ticket: updatedTicket });
+        } else {
+            res.status(404).json({ error: 'Ticket not found after update.' });
+        }
 
     } catch (err) {
-        console.error('❌ Ticket classification failed:', err);
+        console.error('❌ AI classification failed:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
-
-// -------------------- Auto-trigger classification after AI generation --------------------
+// -------------------- Auto-trigger classification --------------------
 async function autoClassifyTicket(ticket) {
     try {
         const fetch = (await import('node-fetch')).default;
-
         console.log(`🔍 Triggering classification for ticket #${ticket.id}...`);
         const res = await fetch('http://localhost:3000/classify-ticket', {
             method: 'POST',

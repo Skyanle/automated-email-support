@@ -32,13 +32,21 @@
         <div class="main-content">
             <!-- Left Panel -->
             <div class="left-panel">
-                <!-- Search Bar -->
-                <div class="search-container">
-                    <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"/>
-                        <path d="m21 21-4.3-4.3"/>
-                    </svg>
-                    <input type="text" class="search-input" id="searchInput" placeholder="Search tickets...">
+                <!-- Filters -->
+                <div id="filterContainer">
+                    <label for="typeFilter">Filter by Type:</label>
+                    <select id="typeFilter">
+                        <option value="all">All</option>
+                        <option value="Billing">Billing</option>
+                        <option value="Bug Report">Bug Report</option>
+                        <option value="Feature Request">Feature Request</option>
+                        <option value="Abuse Report">Abuse Report</option>
+                    </select>
+
+                    <select id="sortOrder">
+                        <option value="oldest">Oldest</option>
+                        <option value="newest">Newest</option>
+                    </select>
                 </div>
 
                 <!-- Tickets List -->
@@ -48,7 +56,23 @@
             <!-- Right Panel -->
             <div class="right-panel">
                 <div class="details-panel" id="detailsPanel">
-                    <div class="empty-state">
+                    <div class="ticket-details-section" id="ticketDetails" style="display:none;">
+                        <h2 class="ticket-details-title">Ticket Details</h2>
+                        <p><strong>Ticket ID:</strong> <span id="ticketDetailID"></span></p>
+                        <p><strong>Submitted by:</strong> <span id="ticketDetailEmail"></span></p>
+                        <p><strong>Created:</strong> <span id="ticketDetailCreated"></span></p>
+                        <p><strong>Description:</strong> <span id="ticketDetailDesc"></span></p>
+                        <p><strong>Status:</strong> 
+                            <select id="ticketDetailStatus">
+                                <option value="submitted">Submitted</option>
+                                <option value="open">Open</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="closed">Closed</option>
+                            </select>
+                        </p>
+                    </div>
+
+                    <div class="empty-state" id="emptyState">
                         <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect width="20" height="16" x="2" y="4" rx="2"/>
                             <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
