@@ -1,191 +1,154 @@
-# AI-GNITION
+# Automated Email Sorting System for Customer Support
 
-AI-GNITION is a customer support ticketing system enhanced with AI-powered ticket classification and suggestions. It allows users to submit tickets, provides real-time updates to a dashboard, and automatically classifies and suggests solutions using AI.
-
----
+An intelligent customer support system that automatically sorts, classifies, and responds to incoming emails using AI. This system streamlines customer support workflows by categorizing tickets and providing AI-powered suggested responses.
 
 ## Table of Contents
 - [Features](#features)
-- [Requirements](#requirements)
-- [Setup](#setup)
-  - [Database Setup](#database-setup)
-  - [Backend Setup](#backend-setup)
-  - [Python Email Setup](#python-email-setup)
-  - [AI Integration](#ai-integration)
-  - [Frontend Dashboard](#frontend-dashboard)
-- [Usage](#usage)
-- [File Structure](#file-structure)
-- [Notes](#notes)
-- [License](#license)
+- - [Requirements](#requirements)
+  - - [Setup](#setup)
+    - - [Usage](#usage)
+      - - [File Structure](#file-structure)
+        - - [License](#license)
+         
+          - ## Features
+          - - **Automated Email Ingestion**: Automatically collect and parse incoming customer emails
+            - - **AI-Powered Classification**: Automatically categorize tickets into Billing, Bug Report, Feature Request, and Abuse Report using machine learning
+              - - **AI-Generated Responses**: Generate intelligent suggested responses for each email using Ollama AI
+                - - **Real-Time Dashboard**: Monitor all incoming support tickets with live updates via Socket.IO
+                  - - **Email Notifications**: Notify support staff of new tickets and suggested solutions
+                    - - **Status Tracking**: Track ticket progress through multiple statuses (submitted, open, in_progress, closed)
+                      - - **SLA Indicators**: Visual urgency indicators for ticket priority
+                       
+                        - ## Requirements
+                       
+                        - ### Software
+                        - - **SQL Server** (Developer or Express edition)
+                          - - **SQL Server Management Studio (SSMS)**
+                            - - **Node.js** (v18+)
+                              - - **Python** (3.x)
+                                - - **Ollama AI** (local model qwen3:8b)
+                                  - - **VS Code** or other IDE (optional)
+                                   
+                                    - ### Dependencies
+                                    - **Node.js Modules:**
+                                    - ```bash
+                                      npm install express body-parser cors mssql socket.io dotenv node-fetch
+                                      ```
 
----
-
-## Features
-- Submit support tickets with type, description, and email.
-- AI-powered ticket classification (`Billing`, `Bug Report`, `Feature Request`, `Abuse Report`).
-- AI-generated suggested solutions for each ticket.
-- Real-time dashboard updates using Socket.IO.
-- Email notifications for new tickets and AI suggestions.
-- Ticket status updates (`submitted`, `open`, `in_progress`, `closed`).
-- SLA visual indicators for ticket urgency.
-
----
-
-## Requirements
-
-### Software
-- **SQL Server** (Developer or Express edition)
-- **SQL Server Management Studio (SSMS)**
-- **Node.js** (v18+)
-- **Python 3.x**
-- **Ollama AI** (local model `qwen3:8b`)
-- **Optional:** VS Code or other IDE
-
-### Node.js Modules
-```bash
-npm install express body-parser cors mssql socket.io dotenv node-fetch
-Python Modules
-Built-in modules:
-
-smtplib, email, ssl, json
-
-Optional:
-
-python-dotenv (for environment variables)
-
-Setup
-Database Setup
-Open SSMS and connect to your SQL Server instance.
-
-Create a database named AI-GNITION.
-
-Create a table tickets with the following columns:
-
-id INT PRIMARY KEY IDENTITY(1,1)
-
-email VARCHAR(255)
-
-description NVARCHAR(MAX)
-
-type VARCHAR(50)
-
-assigned_email VARCHAR(255)
-
-status VARCHAR(50)
-
-ai_suggestion NVARCHAR(MAX) (nullable)
-
-completed_at DATETIME (nullable)
-
-ai_verified_type VARCHAR(50) (nullable)
-
-Optionally, backup or export your database for safety.
-
-Backend Setup
-Navigate to the SERVER folder.
-
-Create a .env file with the following:
-
-env
-Copy code
-DB_USER=your_sql_username
-DB_PASS=your_sql_password
-DB_SERVER=localhost
-DB_NAME=AI-GNITION
-PORT=3000
-Install Node.js modules:
-
-bash
-Copy code
-npm install
-Start the server:
-
-bash
-Copy code
-node server.js
-Server logs will show dashboard URL: http://localhost:3000/dashboard/team.html.
-
-Python Email Setup
-Ensure Python 3.x is installed and accessible as python in PATH.
-
-Place mail.py in the BACK-END folder.
-
-mail.py should accept arguments:
-
-issueType, ticketId, customerEmail, description, [aiSuggestion]
-
-Test email sending independently to verify SMTP credentials.
-
-AI Integration
-Install and run Ollama AI locally.
-
-Ensure model qwen3:8b is available.
-
-ollamaclient.js handles querying the AI model:
-
-js
-Copy code
-const { queryOllama } = require('../AI/ollamaclient.js');
-AI generates:
-
-Ticket type classification
-
-Suggested solutions
-
-Frontend Dashboard
-Open /SUPPORT/team.html in a browser.
-
-Features:
-
-Live ticket updates via Socket.IO
-
-Filter by type or status
-
-Edit ticket status and description
-
-Display AI suggestions
-
-Ensure frontend JS matches backend Socket.IO version.
-
-Usage
-Submit tickets via POST /submit-ticket:
-
-json
-Copy code
-{
-  "email": "user@example.com",
-  "description": "Customer issue description",
-  "issueType": "billing"
-}
-Tickets are classified and AI suggestions are generated automatically.
-
-Dashboard shows real-time updates for all tickets.
-
-Status changes trigger updates in the database and dashboard.
-
-File Structure
-pgsql
-Copy code
-AI-GNITION/
-├─ SERVER/
-│  ├─ server.js
-│  ├─ .env
-│  └─ package.json
-├─ BACK-END/
-│  └─ mail.py
-├─ AI/
-│  └─ ollamaclient.js
-├─ SUPPORT/
-│  ├─ team.html
-│  ├─ styles.css
-│  └─ dashboard.js
-└─ README.md
-Notes
-Ensure SQL Server database name and .env match exactly.
-
-AI suggestions may fail if Ollama is not running; fallback is sending email without AI suggestion.
-
-Use SSMS for database backup/restoration.
-
-Keep Node.js, Python, and Ollama versions consistent to avoid compatibility issues.
-
+                                      **Python Modules:**
+                                      - Built-in: smtplib, email, ssl, json
+                                      - - Optional: python-dotenv (for environment variables)
+                                       
+                                        - ## Setup
+                                       
+                                        - ### Database Setup
+                                        - 1. Open SSMS and connect to your SQL Server instance
+                                          2. 2. Create a database named `EmailSortingSystem`
+                                             3. 3. Create a table `tickets` with the following columns:
+                                                4.    - `id` INT PRIMARY KEY IDENTITY(1,1)
+                                                      -    - `email` VARCHAR(255)
+                                                           -    - `description` NVARCHAR(MAX)
+                                                                -    - `type` VARCHAR(50)
+                                                                     -    - `assigned_email` VARCHAR(255)
+                                                                          -    - `status` VARCHAR(50)
+                                                                               -    - `ai_suggestion` NVARCHAR(MAX) (nullable)
+                                                                                    -    - `completed_at` DATETIME (nullable)
+                                                                                         -    - `ai_verified_type` VARCHAR(50) (nullable)
+                                                                                          
+                                                                                              - ### Backend Setup
+                                                                                              - 1. Navigate to the `SERVER` folder
+                                                                                                2. 2. Create a `.env` file with the following:
+                                                                                                   3. ```env
+                                                                                                      DB_USER=your_sql_username
+                                                                                                      DB_PASS=your_sql_password
+                                                                                                      DB_SERVER=localhost
+                                                                                                      DB_NAME=EmailSortingSystem
+                                                                                                      PORT=3000
+                                                                                                      ```
+                                                                                                      
+                                                                                                      3. Install dependencies:
+                                                                                                      4. ```bash
+                                                                                                         npm install
+                                                                                                         ```
+                                                                                                         
+                                                                                                         4. Start the server:
+                                                                                                         5. ```bash
+                                                                                                            node server.js
+                                                                                                            ```
+                                                                                                            
+                                                                                                            The server will display the dashboard URL: `http://localhost:3000/dashboard/team.html`
+                                                                                                            
+                                                                                                            ### Email Configuration
+                                                                                                            1. Ensure Python 3.x is installed and accessible in PATH
+                                                                                                            2. 2. Place `mail.py` in the `BACK-END` folder
+                                                                                                               3. 3. Configure SMTP credentials in mail.py or environment variables
+                                                                                                                  4. 4. Test email sending independently to verify SMTP settings
+                                                                                                                    
+                                                                                                                     5. ### AI Integration
+                                                                                                                     6. 1. Install and run Ollama AI locally
+                                                                                                                        2. 2. Ensure the `qwen3:8b` model is available
+                                                                                                                           3. 3. The system will use `ollamaclient.js` to query the AI model for:
+                                                                                                                              4.    - Ticket type classification
+                                                                                                                                    -    - Suggested response generation
+                                                                                                                                     
+                                                                                                                                         - ### Dashboard Access
+                                                                                                                                         - 1. Open `/SUPPORT/team.html` in a web browser
+                                                                                                                                           2. 2. Features available:
+                                                                                                                                              3.    - Live ticket updates via Socket.IO
+                                                                                                                                                    -    - Filter by ticket type or status
+                                                                                                                                                         -    - Edit ticket status and description
+                                                                                                                                                              -    - View AI-generated suggestions
+                                                                                                                                                                   -    - Manage support team assignments
+                                                                                                                                                                    
+                                                                                                                                                                        - ## Usage
+                                                                                                                                                                    
+                                                                                                                                                                        - ### Submitting Tickets
+                                                                                                                                                                        - Send a POST request to `/submit-ticket`:
+                                                                                                                                                                        - ```json
+                                                                                                                                                                          {
+                                                                                                                                                                            "email": "customer@example.com",
+                                                                                                                                                                              "description": "I need help with my billing account",
+                                                                                                                                                                            "issueType": "billing"
+                                                                                                                                                                          }
+                                                                                                                                                                          ```
+                                                                                                                                                                          
+                                                                                                                                                                          ### Workflow
+                                                                                                                                                                          1. Customer emails are received and parsed
+                                                                                                                                                                          2. 2. AI automatically classifies the ticket type
+                                                                                                                                                                             3. 3. AI generates a suggested response
+                                                                                                                                                                                4. 4. Support team reviews the ticket on the dashboard
+                                                                                                                                                                                   5. 5. Status is updated as the ticket is processed
+                                                                                                                                                                                      6. 6. Email notifications keep team informed
+                                                                                                                                                                                        
+                                                                                                                                                                                         7. ### Status Types
+                                                                                                                                                                                         8. - `submitted` - Initial ticket received
+                                                                                                                                                                                            - - `open` - Ticket assigned to support staff
+                                                                                                                                                                                              - - `in_progress` - Being actively worked on
+                                                                                                                                                                                                - - `closed` - Resolved and completed
+                                                                                                                                                                                                 
+                                                                                                                                                                                                  - ## File Structure
+                                                                                                                                                                                                  - ```
+                                                                                                                                                                                                    EmailSortingSystem/
+                                                                                                                                                                                                    ├─ SERVER/
+                                                                                                                                                                                                    │  ├─ server.js
+                                                                                                                                                                                                    │  ├─ .env
+                                                                                                                                                                                                    │  └─ package.json
+                                                                                                                                                                                                    ├─ BACK-END/
+                                                                                                                                                                                                    │  └─ mail.py
+                                                                                                                                                                                                    ├─ AI/
+                                                                                                                                                                                                    │  └─ ollamaclient.js
+                                                                                                                                                                                                    ├─ SUPPORT/
+                                                                                                                                                                                                    │  ├─ team.html
+                                                                                                                                                                                                    │  ├─ styles.css
+                                                                                                                                                                                                    │  └─ dashboard.js
+                                                                                                                                                                                                    └─ README.md
+                                                                                                                                                                                                    ```
+                                                                                                                                                                                                    
+                                                                                                                                                                                                    ## Notes
+                                                                                                                                                                                                    - Ensure the SQL Server database name matches the `.env` file configuration
+                                                                                                                                                                                                    - - AI suggestions require Ollama to be running; the system will send emails without suggestions if AI is unavailable
+                                                                                                                                                                                                      - - Use SSMS for database backups and recovery
+                                                                                                                                                                                                        - - Keep Node.js, Python, and Ollama versions consistent for optimal compatibility
+                                                                                                                                                                                                         
+                                                                                                                                                                                                          - ## License
+                                                                                                                                                                                                          - MIT License
