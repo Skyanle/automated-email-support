@@ -1,0 +1,7 @@
+node_modules/
+.env
+BACK-END/email_config.json
+BACK-END/email_info.txt
+*.bak
+SQL_DATABASE
+__pycache__/

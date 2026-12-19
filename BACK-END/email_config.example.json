@@ -1,0 +1,4 @@
+{
+    "sendgrid_api_key": "YOUR_SENDGRID_API_KEY",
+    "sender_email": "you@example.com"
+}
